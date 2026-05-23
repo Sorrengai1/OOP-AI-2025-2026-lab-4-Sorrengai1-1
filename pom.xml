@@ -9,7 +9,7 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>ua.opnu</groupId>
-    <artifactId>labwork-2</artifactId>
+    <artifactId>labwork-3</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>labwork-2</name>
     <description>labwork-2</description>
