@@ -1,57 +1,97 @@
 package ua.opnu.labwork3.service;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import ua.opnu.labwork3.dto.*;
 import ua.opnu.labwork3.entity.Workspace;
+import ua.opnu.labwork3.exception.ConflictOperationException;
+import ua.opnu.labwork3.exception.ResourceNotFoundException;
+import ua.opnu.labwork3.repository.BookingRepository;
 import ua.opnu.labwork3.repository.WorkspaceRepository;
+
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
-@Transactional
 public class WorkspaceService {
+
     private final WorkspaceRepository workspaceRepository;
+    private final BookingRepository bookingRepository;
 
-    public WorkspaceService(WorkspaceRepository workspaceRepository) {
+    public WorkspaceService(WorkspaceRepository workspaceRepository, BookingRepository bookingRepository) {
         this.workspaceRepository = workspaceRepository;
+        this.bookingRepository = bookingRepository;
     }
 
-    public List<Workspace> getAllWorkspaces() {
-        return workspaceRepository.findAll();
+    private WorkspaceResponse toResponse(Workspace workspace) {
+        WorkspaceResponse response = new WorkspaceResponse();
+        response.setId(workspace.getId());
+        response.setName(workspace.getName());
+        response.setCapacity(workspace.getCapacity());
+        response.setStatus(workspace.getStatus());
+        return response;
     }
 
-    public Workspace getWorkspaceById(Long id) {
-        return workspaceRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Workspace not found with id: " + id));
+    private Workspace toEntity(WorkspaceCreateRequest request) {
+        Workspace workspace = new Workspace();
+        workspace.setName(request.getName());
+        workspace.setCapacity(request.getCapacity());
+        workspace.setStatus(request.getStatus());
+        return workspace;
     }
 
-    public Workspace createWorkspace(Workspace workspace) {
-        return workspaceRepository.save(workspace);
+    private void updateEntity(Workspace workspace, WorkspaceUpdateRequest request) {
+        workspace.setName(request.getName());
+        workspace.setCapacity(request.getCapacity());
+        workspace.setStatus(request.getStatus());
     }
 
-    public Workspace updateWorkspace(Long id, Workspace details) {
-        Workspace workspace = getWorkspaceById(id);
-        workspace.setName(details.getName());
-        workspace.setCapacity(details.getCapacity());
-        workspace.setStatus(details.getStatus());
-        // Оновлення зв'язку з коворкінгом, якщо потрібно
-        if (details.getCoworking() != null) {
-            workspace.setCoworking(details.getCoworking());
-        }
-        return workspaceRepository.save(workspace);
+    public WorkspaceResponse createWorkspace(WorkspaceCreateRequest request) {
+        Workspace workspace = toEntity(request);
+        return toResponse(workspaceRepository.save(workspace));
+    }
+
+    public List<WorkspaceResponse> getAllWorkspaces() {
+        return workspaceRepository.findAll().stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    public WorkspaceResponse getWorkspaceById(Long id) {
+        Workspace workspace = workspaceRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Робоче місце з id " + id + " не знайдено"));
+        return toResponse(workspace);
+    }
+
+    public WorkspaceResponse updateWorkspace(Long id, WorkspaceUpdateRequest request) {
+        Workspace workspace = workspaceRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Робоче місце з id " + id + " не знайдено"));
+        updateEntity(workspace, request);
+        return toResponse(workspaceRepository.save(workspace));
     }
 
     public void deleteWorkspace(Long id) {
+        Workspace workspace = workspaceRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Робоче місце з id " + id + " не знайдено"));
+        boolean hasActiveBookings = bookingRepository.findByWorkspaceId(id).stream()
+                .anyMatch(b -> b.getStatus() == ua.opnu.labwork3.entity.BookingStatus.ACTIVE);
+        if (hasActiveBookings) {
+            throw new ConflictOperationException("Неможливо видалити робоче місце: є активні бронювання");
+        }
         workspaceRepository.deleteById(id);
     }
 
-    public List<Workspace> getWorkspacesByCoworking(Long coworkingId) {
-        return workspaceRepository.findByCoworkingId(coworkingId);
+    public List<WorkspaceResponse> getWorkspacesByCoworking(Long coworkingId) {
+        return workspaceRepository.findByCoworkingId(coworkingId).stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
     }
 
-    public List<Workspace> searchWorkspaces(String query) {
-        return workspaceRepository.findByNameContainingIgnoreCase(query);
+    public List<WorkspaceResponse> searchWorkspaces(String query) {
+        return workspaceRepository.findByNameContainingIgnoreCase(query)
+                .stream().map(this::toResponse).collect(Collectors.toList());
     }
 
+    // Новий метод для AnalyticsController
     public long getCount() {
         return workspaceRepository.count();
     }

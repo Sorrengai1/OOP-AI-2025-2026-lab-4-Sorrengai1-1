@@ -1,13 +1,13 @@
 package ua.opnu.labwork3.service;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import ua.opnu.labwork3.dto.*;
 import ua.opnu.labwork3.entity.Booking;
 import ua.opnu.labwork3.entity.BookingStatus;
 import ua.opnu.labwork3.entity.User;
 import ua.opnu.labwork3.entity.Workspace;
+import ua.opnu.labwork3.exception.ConflictOperationException;
+import ua.opnu.labwork3.exception.ResourceNotFoundException;
 import ua.opnu.labwork3.repository.BookingRepository;
 import ua.opnu.labwork3.repository.UserRepository;
 import ua.opnu.labwork3.repository.WorkspaceRepository;
@@ -17,7 +17,6 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
-@Transactional
 public class BookingService {
 
     private final BookingRepository bookingRepository;
@@ -32,102 +31,103 @@ public class BookingService {
         this.workspaceRepository = workspaceRepository;
     }
 
-    public List<Booking> getAllBookings() {
-        return bookingRepository.findAll();
+    private BookingResponse toResponse(Booking booking) {
+        BookingResponse response = new BookingResponse();
+        response.setId(booking.getId());
+        response.setStartTime(booking.getStartTime());
+        response.setEndTime(booking.getEndTime());
+        response.setStatus(booking.getStatus());
+        return response;
     }
 
-    public Booking getBookingById(Long id) {
-        return bookingRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Booking not found with id: " + id));
+    private Booking toEntity(BookingCreateRequest request) {
+        Booking booking = new Booking();
+        booking.setStartTime(request.getStartTime());
+        booking.setEndTime(request.getEndTime());
+        booking.setStatus(request.getStatus());
+        return booking;
     }
 
-    public Booking createBooking(Booking booking, Long userId, Long workspaceId) {
+    private void updateEntity(Booking booking, BookingUpdateRequest request) {
+        booking.setStartTime(request.getStartTime());
+        booking.setEndTime(request.getEndTime());
+        booking.setStatus(request.getStatus());
+    }
+
+    // Бізнес-правило 2 та 3: перевірка існування зв'язаних сутностей та дублювання активних бронювань
+    public BookingResponse createBooking(BookingCreateRequest request, Long userId, Long workspaceId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "User not found with id: " + userId));
-
+                .orElseThrow(() -> new ResourceNotFoundException("Користувача з id " + userId + " не знайдено"));
         Workspace workspace = workspaceRepository.findById(workspaceId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Workspace not found with id: " + workspaceId));
+                .orElseThrow(() -> new ResourceNotFoundException("Робоче місце з id " + workspaceId + " не знайдено"));
 
+        // Перевірка на конфлікт часу для того ж робочого місця (активні бронювання)
+        boolean conflict = bookingRepository.findByWorkspaceId(workspaceId).stream()
+                .filter(b -> b.getStatus() == BookingStatus.ACTIVE)
+                .anyMatch(b -> request.getStartTime().isBefore(b.getEndTime()) &&
+                        request.getEndTime().isAfter(b.getStartTime()));
+        if (conflict) {
+            throw new ConflictOperationException("Робоче місце вже заброньоване на цей час");
+        }
+
+        // Бізнес-правило 5: дати вже перевірені через @AssertTrue в DTO
+        Booking booking = toEntity(request);
         booking.setUser(user);
         booking.setWorkspace(workspace);
-
-        if (booking.getStatus() == null) {
-            booking.setStatus(BookingStatus.ACTIVE);
-        }
-
-        if (booking.getStartTime() != null && booking.getEndTime() != null) {
-            if (booking.getEndTime().isBefore(booking.getStartTime())) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "End time cannot be before start time");
-            }
-        }
-
-        return bookingRepository.save(booking);
+        return toResponse(bookingRepository.save(booking));
     }
 
-    public Booking updateBooking(Long id, Booking details) {
-        Booking booking = getBookingById(id);
+    public List<BookingResponse> getAllBookings() {
+        return bookingRepository.findAll().stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+    }
 
-        if (details.getStartTime() != null) {
-            booking.setStartTime(details.getStartTime());
-        }
-        if (details.getEndTime() != null) {
-            booking.setEndTime(details.getEndTime());
-        }
-        if (details.getStatus() != null) {
-            booking.setStatus(details.getStatus());
-        }
+    public BookingResponse getBookingById(Long id) {
+        Booking booking = bookingRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Бронювання з id " + id + " не знайдено"));
+        return toResponse(booking);
+    }
 
-        if (booking.getStartTime() != null && booking.getEndTime() != null) {
-            if (booking.getEndTime().isBefore(booking.getStartTime())) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "End time cannot be before start time");
-            }
-        }
-
-        return bookingRepository.save(booking);
+    public BookingResponse updateBooking(Long id, BookingUpdateRequest request) {
+        Booking booking = bookingRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Бронювання з id " + id + " не знайдено"));
+        updateEntity(booking, request);
+        return toResponse(bookingRepository.save(booking));
     }
 
     public void cancelBooking(Long id) {
-        Booking booking = getBookingById(id);
+        Booking booking = bookingRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Бронювання з id " + id + " не знайдено"));
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
     }
 
-    public List<Booking> getBookingsByUser(Long userId) {
-        if (!userRepository.existsById(userId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
-                    "User not found with id: " + userId);
-        }
-        return bookingRepository.findByUserId(userId);
+    public List<BookingResponse> getActiveBookings() {
+        return bookingRepository.findByStatus(BookingStatus.ACTIVE).stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
     }
 
-    public List<Booking> getActiveBookings() {
-        return bookingRepository.findByStatus(BookingStatus.ACTIVE);
+    public List<BookingResponse> getBookingsByUser(Long userId) {
+        if (!userRepository.existsById(userId)) {
+            throw new ResourceNotFoundException("Користувача з id " + userId + " не знайдено");
+        }
+        return bookingRepository.findByUserId(userId).stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    // Аналітика: кількість бронювань по коворкінгах
+    public Map<Long, Long> getBookingsPerCoworking() {
+        List<Object[]> results = bookingRepository.countBookingsPerCoworking();
+        return results.stream().collect(Collectors.toMap(
+                arr -> (Long) arr[0],
+                arr -> (Long) arr[1]
+        ));
     }
 
     public long getActiveBookingsCount() {
         return bookingRepository.countByStatus(BookingStatus.ACTIVE);
-    }
-
-    public Map<Long, Long> getBookingsPerCoworking() {
-        List<Object[]> results = bookingRepository.countBookingsPerCoworking();
-        return results.stream()
-                .filter(arr -> arr[0] != null) // Відфільтровуємо null значення
-                .collect(Collectors.toMap(
-                        arr -> (Long) arr[0],
-                        arr -> (Long) arr[1]
-                ));
-    }
-
-    public List<Booking> getBookingsByWorkspace(Long workspaceId) {
-        if (!workspaceRepository.existsById(workspaceId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
-                    "Workspace not found with id: " + workspaceId);
-        }
-        return bookingRepository.findByWorkspaceId(workspaceId);
     }
 }

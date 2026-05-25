@@ -2,9 +2,7 @@ package ua.opnu.labwork3.controller;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import ua.opnu.labwork3.entity.Coworking;
-import ua.opnu.labwork3.entity.User;
-import ua.opnu.labwork3.entity.Workspace;
+import ua.opnu.labwork3.dto.*;
 import ua.opnu.labwork3.service.CoworkingService;
 import ua.opnu.labwork3.service.UserService;
 import ua.opnu.labwork3.service.WorkspaceService;
@@ -28,17 +26,17 @@ public class SearchController {
     }
 
     @GetMapping("/workspaces")
-    public ResponseEntity<List<Workspace>> searchWorkspaces(@RequestParam String query) {
+    public ResponseEntity<List<WorkspaceResponse>> searchWorkspaces(@RequestParam String query) {
         return ResponseEntity.ok(workspaceService.searchWorkspaces(query));
     }
 
     @GetMapping("/users")
-    public ResponseEntity<List<User>> searchUsers(@RequestParam String query) {
+    public ResponseEntity<List<UserResponse>> searchUsers(@RequestParam String query) {
         return ResponseEntity.ok(userService.searchUsers(query));
     }
 
     @GetMapping("/coworkings")
-    public ResponseEntity<List<Coworking>> searchCoworkings(@RequestParam String query) {
+    public ResponseEntity<List<CoworkingResponse>> searchCoworkings(@RequestParam String query) {
         return ResponseEntity.ok(coworkingService.searchCoworkings(query));
     }
 }

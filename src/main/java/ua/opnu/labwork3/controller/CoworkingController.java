@@ -1,9 +1,9 @@
 package ua.opnu.labwork3.controller;
 
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import ua.opnu.labwork3.entity.Coworking;
-import ua.opnu.labwork3.entity.Workspace;
+import ua.opnu.labwork3.dto.*;
 import ua.opnu.labwork3.service.CoworkingService;
 
 import java.util.List;
@@ -19,33 +19,33 @@ public class CoworkingController {
     }
 
     @PostMapping
-    public ResponseEntity<Coworking> createCoworking(@RequestBody Coworking coworking) {
-        return ResponseEntity.ok(coworkingService.createCoworking(coworking));
+    public ResponseEntity<CoworkingResponse> create(@Valid @RequestBody CoworkingCreateRequest request) {
+        return ResponseEntity.ok(coworkingService.createCoworking(request));
     }
 
     @GetMapping
-    public ResponseEntity<List<Coworking>> getAllCoworkings() {
+    public ResponseEntity<List<CoworkingResponse>> getAll() {
         return ResponseEntity.ok(coworkingService.getAllCoworkings());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Coworking> getCoworkingById(@PathVariable Long id) {
+    public ResponseEntity<CoworkingResponse> get(@PathVariable Long id) {
         return ResponseEntity.ok(coworkingService.getCoworkingById(id));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Coworking> updateCoworking(@PathVariable Long id, @RequestBody Coworking coworking) {
-        return ResponseEntity.ok(coworkingService.updateCoworking(id, coworking));
+    public ResponseEntity<CoworkingResponse> update(@PathVariable Long id, @Valid @RequestBody CoworkingUpdateRequest request) {
+        return ResponseEntity.ok(coworkingService.updateCoworking(id, request));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteCoworking(@PathVariable Long id) {
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
         coworkingService.deleteCoworking(id);
-        return ResponseEntity.ok("Coworking deleted");
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}/workspaces")
-    public ResponseEntity<List<Workspace>> getWorkspacesByCoworking(@PathVariable Long id) {
+    public ResponseEntity<List<WorkspaceResponse>> getWorkspaces(@PathVariable Long id) {
         return ResponseEntity.ok(coworkingService.getWorkspacesByCoworkingId(id));
     }
 }

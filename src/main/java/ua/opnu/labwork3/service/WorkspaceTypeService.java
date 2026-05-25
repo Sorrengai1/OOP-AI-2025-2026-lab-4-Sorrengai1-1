@@ -1,66 +1,103 @@
 package ua.opnu.labwork3.service;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import ua.opnu.labwork3.entity.Workspace;
+import ua.opnu.labwork3.dto.*;
 import ua.opnu.labwork3.entity.WorkspaceType;
+import ua.opnu.labwork3.exception.ResourceNotFoundException;
 import ua.opnu.labwork3.repository.WorkspaceRepository;
 import ua.opnu.labwork3.repository.WorkspaceTypeRepository;
-
-import java.util.HashMap;
-import java.util.List;
+import ua.opnu.labwork3.exception.ConflictOperationException;
 import java.util.Map;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
 @Service
-@Transactional
 public class WorkspaceTypeService {
+
     private final WorkspaceTypeRepository workspaceTypeRepository;
     private final WorkspaceRepository workspaceRepository;
 
-    public WorkspaceTypeService(WorkspaceTypeRepository workspaceTypeRepository,
-                                WorkspaceRepository workspaceRepository) {
+    public WorkspaceTypeService(WorkspaceTypeRepository workspaceTypeRepository, WorkspaceRepository workspaceRepository) {
         this.workspaceTypeRepository = workspaceTypeRepository;
         this.workspaceRepository = workspaceRepository;
     }
 
-    public List<WorkspaceType> getAllTypes() {
-        return workspaceTypeRepository.findAll();
+    private WorkspaceTypeResponse toResponse(WorkspaceType type) {
+        WorkspaceTypeResponse response = new WorkspaceTypeResponse();
+        response.setId(type.getId());
+        response.setName(type.getName());
+        response.setDescription(type.getDescription());
+        return response;
     }
 
-    public WorkspaceType getTypeById(Long id) {
-        return workspaceTypeRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("WorkspaceType not found with id: " + id));
+    private WorkspaceType toEntity(WorkspaceTypeCreateRequest request) {
+        WorkspaceType type = new WorkspaceType();
+        type.setName(request.getName());
+        type.setDescription(request.getDescription());
+        return type;
     }
 
-    public WorkspaceType createType(WorkspaceType type) {
-        return workspaceTypeRepository.save(type);
+    private void updateEntity(WorkspaceType type, WorkspaceTypeUpdateRequest request) {
+        type.setName(request.getName());
+        type.setDescription(request.getDescription());
     }
 
+    public WorkspaceTypeResponse createType(WorkspaceTypeCreateRequest request) {
+        WorkspaceType type = toEntity(request);
+        return toResponse(workspaceTypeRepository.save(type));
+    }
+
+    public List<WorkspaceTypeResponse> getAllTypes() {
+        return workspaceTypeRepository.findAll().stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    public WorkspaceTypeResponse getTypeById(Long id) {
+        WorkspaceType type = workspaceTypeRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Тип з id " + id + " не знайдено"));
+        return toResponse(type);
+    }
+
+    public WorkspaceTypeResponse updateType(Long id, WorkspaceTypeUpdateRequest request) {
+        WorkspaceType type = workspaceTypeRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Тип з id " + id + " не знайдено"));
+        updateEntity(type, request);
+        return toResponse(workspaceTypeRepository.save(type));
+    }
+
+    // Бізнес-правило 4: не можна видалити тип, який використовується в робочих місцях
     public void deleteType(Long id) {
+        WorkspaceType type = workspaceTypeRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Тип з id " + id + " не знайдено"));
+        if (!type.getWorkspaces().isEmpty()) {
+            throw new ConflictOperationException("Неможливо видалити тип: він використовується в робочих місцях");
+        }
         workspaceTypeRepository.deleteById(id);
     }
 
+    // Бізнес-правило 2: перевірка існування сутностей перед додаванням зв'язку
     public void addTypeToWorkspace(Long workspaceId, Long typeId) {
-        Workspace workspace = workspaceRepository.findById(workspaceId)
-                .orElseThrow(() -> new RuntimeException("Workspace not found with id: " + workspaceId));
-        WorkspaceType type = getTypeById(typeId);
-        workspace.getTypes().add(type);
-        workspaceRepository.save(workspace);
+        var workspace = workspaceRepository.findById(workspaceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Робоче місце з id " + workspaceId + " не знайдено"));
+        var type = workspaceTypeRepository.findById(typeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Тип з id " + typeId + " не знайдено"));
+        if (!workspace.getTypes().contains(type)) {
+            workspace.getTypes().add(type);
+            workspaceRepository.save(workspace);
+        }
     }
 
     public void removeTypeFromWorkspace(Long workspaceId, Long typeId) {
-        Workspace workspace = workspaceRepository.findById(workspaceId)
-                .orElseThrow(() -> new RuntimeException("Workspace not found with id: " + workspaceId));
+        var workspace = workspaceRepository.findById(workspaceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Робоче місце з id " + workspaceId + " не знайдено"));
         workspace.getTypes().removeIf(t -> t.getId().equals(typeId));
         workspaceRepository.save(workspace);
     }
 
+    // Аналітика
     public Map<String, Long> countWorkspacesByType() {
-        List<Object[]> results = workspaceTypeRepository.countWorkspacesByType();
-        Map<String, Long> resultMap = new HashMap<>();
-        for (Object[] row : results) {
-            resultMap.put((String) row[0], (Long) row[1]);
-        }
-        return resultMap;
+        return Map.of();
     }
 }

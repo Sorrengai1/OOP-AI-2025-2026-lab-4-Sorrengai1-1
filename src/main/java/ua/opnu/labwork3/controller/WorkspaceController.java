@@ -1,8 +1,9 @@
 package ua.opnu.labwork3.controller;
 
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import ua.opnu.labwork3.entity.Workspace;
+import ua.opnu.labwork3.dto.*;
 import ua.opnu.labwork3.service.WorkspaceService;
 
 import java.util.List;
@@ -18,33 +19,33 @@ public class WorkspaceController {
     }
 
     @PostMapping
-    public ResponseEntity<Workspace> createWorkspace(@RequestBody Workspace workspace) {
-        return ResponseEntity.ok(workspaceService.createWorkspace(workspace));
+    public ResponseEntity<WorkspaceResponse> create(@Valid @RequestBody WorkspaceCreateRequest request) {
+        return ResponseEntity.ok(workspaceService.createWorkspace(request));
     }
 
     @GetMapping
-    public ResponseEntity<List<Workspace>> getAllWorkspaces() {
+    public ResponseEntity<List<WorkspaceResponse>> getAll() {
         return ResponseEntity.ok(workspaceService.getAllWorkspaces());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Workspace> getWorkspaceById(@PathVariable Long id) {
+    public ResponseEntity<WorkspaceResponse> get(@PathVariable Long id) {
         return ResponseEntity.ok(workspaceService.getWorkspaceById(id));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Workspace> updateWorkspace(@PathVariable Long id, @RequestBody Workspace workspace) {
-        return ResponseEntity.ok(workspaceService.updateWorkspace(id, workspace));
+    public ResponseEntity<WorkspaceResponse> update(@PathVariable Long id, @Valid @RequestBody WorkspaceUpdateRequest request) {
+        return ResponseEntity.ok(workspaceService.updateWorkspace(id, request));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteWorkspace(@PathVariable Long id) {
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
         workspaceService.deleteWorkspace(id);
-        return ResponseEntity.ok("Workspace deleted");
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/coworking/{coworkingId}")
-    public ResponseEntity<List<Workspace>> getWorkspacesByCoworking(@PathVariable Long coworkingId) {
+    public ResponseEntity<List<WorkspaceResponse>> getByCoworking(@PathVariable Long coworkingId) {
         return ResponseEntity.ok(workspaceService.getWorkspacesByCoworking(coworkingId));
     }
 }
