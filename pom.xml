@@ -9,7 +9,7 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>ua.opnu</groupId>
-    <artifactId>labwork-3</artifactId>
+    <artifactId>labwork-4</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>labwork-2</name>
     <description>labwork-2</description>
@@ -47,7 +47,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
-
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
